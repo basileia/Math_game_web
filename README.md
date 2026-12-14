@@ -30,8 +30,3 @@ python -m pygbag .
 
 Pak otevři http://localhost:8000.
 
-## Zveřejnění na GitHub Pages
-
-Na GitHubu otevři **Settings → Pages** a v části *Build and deployment* nastav
-**Source: GitHub Actions**. Potom se hra po každém nahrání do větve `main`
-sama sestaví a zveřejní na adrese `https://<uživatel>.github.io/Math_game/`.
