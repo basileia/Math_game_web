@@ -17,6 +17,174 @@ from game_objects import Text_to_print, Bucket, Rectangle
 
 width = 900
 height = 650
+TOUCH_GAME_WIDTH = 670
+TOUCH_PANEL_LEFT = 690
+TOUCH_BREAKPOINT = 760
+
+
+def detect_touch_controls():
+    if not IN_BROWSER:
+        return False
+    import platform
+    window = platform.window
+    navigator = getattr(window, "navigator", None)
+    touch_points = int(getattr(navigator, "maxTouchPoints", 0) or 0)
+    viewport_width = int(getattr(window, "innerWidth", width) or width)
+    return touch_points > 0 or viewport_width < TOUCH_BREAKPOINT
+
+
+def game_area_width():
+    return TOUCH_GAME_WIDTH if touch_controls else width
+
+
+def draw_touch_button(rect, label, font_size=22):
+    pygame.draw.rect(screen, (55, 55, 65), rect, border_radius=6)
+    pygame.draw.rect(screen, (190, 190, 200), rect, 2, border_radius=6)
+    font = pygame.font.Font(None, font_size)
+    text = font.render(label, True, colors[0][:3])
+    screen.blit(text, text.get_rect(center=rect.center))
+
+
+def touch_letter_rects():
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    button_width = 43
+    button_height = 38
+    gap = 5
+    start_x = TOUCH_PANEL_LEFT + 7
+    start_y = 150
+    rects = []
+    for index, letter in enumerate(letters):
+        column = index % 4
+        row = index // 4
+        rect = pygame.Rect(
+            start_x + column * (button_width + gap),
+            start_y + row * (button_height + gap),
+            button_width, button_height)
+        rects.append((rect, letter))
+    return rects
+
+
+def draw_touch_controls():
+    panel = pygame.Rect(TOUCH_PANEL_LEFT, 0, width - TOUCH_PANEL_LEFT, height)
+    pygame.draw.rect(screen, (24, 24, 32), panel)
+    pygame.draw.line(screen, (100, 100, 115),
+                     (TOUCH_PANEL_LEFT, 0), (TOUCH_PANEL_LEFT, height), 2)
+
+    if main:
+        title = pygame.font.Font(None, 26).render(
+            "PLAYER", True, colors[0][:3])
+        screen.blit(title, title.get_rect(center=(795, 35)))
+        player_text = pygame.font.Font(None, 24).render(
+            player_name() + ("_" if not name_done else ""),
+            True, colors[0][:3])
+        screen.blit(player_text, player_text.get_rect(center=(795, 90)))
+        if not name_done:
+            for rect, letter in touch_letter_rects():
+                draw_touch_button(rect, letter, 21)
+            draw_touch_button(pygame.Rect(697, 457, 92, 40), "SPACE", 19)
+            draw_touch_button(pygame.Rect(794, 457, 92, 40), "DELETE", 17)
+            draw_touch_button(pygame.Rect(697, 507, 189, 48), "OK", 22)
+        else:
+            for index, level in enumerate((1, 2, 3)):
+                draw_touch_button(
+                    pygame.Rect(704 + index * 59, 160, 52, 52), str(level))
+            draw_touch_button(pygame.Rect(704, 235, 170, 52), "START", 24)
+            draw_touch_button(pygame.Rect(704, 300, 170, 44), "EDIT NAME", 19)
+        draw_touch_button(
+            pygame.Rect(704, 590, 180, 40), "KEYBOARD MODE", 18)
+        return
+
+    if game_over:
+        draw_touch_button(pygame.Rect(704, 250, 170, 52), "PLAY AGAIN", 20)
+        draw_touch_button(pygame.Rect(704, 315, 170, 52), "MENU", 22)
+        return
+
+    title = pygame.font.Font(None, 26).render(
+        "ANSWER", True, colors[0][:3])
+    screen.blit(title, title.get_rect(center=(795, 48)))
+    answer_text = pygame.font.Font(None, 34).render(
+        typed_answer() or " ", True, colors[0][:3])
+    screen.blit(answer_text, answer_text.get_rect(center=(795, 100)))
+
+    keys = ("1", "2", "3", "4", "5", "6",
+            "7", "8", "9", "-", "0", "DEL")
+    for index, key in enumerate(keys):
+        column = index % 3
+        row = index // 3
+        rect = pygame.Rect(706 + column * 60, 145 + row * 57, 52, 48)
+        draw_touch_button(rect, key, 22 if key != "DEL" else 17)
+    draw_touch_button(pygame.Rect(706, 385, 172, 50), "ENTER", 22)
+
+
+def handle_pointer_down(position, is_touch=False):
+    global touch_controls, name_done, main, game_over
+
+    if is_touch and not touch_controls and main:
+        touch_controls = True
+
+    if main:
+        if touch_controls and pygame.Rect(704, 590, 180, 40).collidepoint(position):
+            touch_controls = False
+            return
+        if not touch_controls:
+            toggle = pygame.Rect(704, 18, 180, 42)
+            if toggle.collidepoint(position):
+                touch_controls = True
+            return
+        if not name_done:
+            for rect, letter in touch_letter_rects():
+                if rect.collidepoint(position) and len(name) < MAX_NAME_LENGTH:
+                    name.append(letter)
+                    return
+            if pygame.Rect(697, 457, 92, 40).collidepoint(position):
+                if name and len(name) < MAX_NAME_LENGTH:
+                    name.append(" ")
+            elif pygame.Rect(794, 457, 92, 40).collidepoint(position):
+                if name:
+                    name.pop()
+            elif pygame.Rect(697, 507, 189, 48).collidepoint(position) and name:
+                name_done = True
+            return
+
+        for index, level in enumerate((1, 2, 3)):
+            if pygame.Rect(704 + index * 59, 160, 52, 52).collidepoint(position):
+                difficulty[:] = [level]
+                return
+        if pygame.Rect(704, 235, 170, 52).collidepoint(position) and difficulty:
+            main = False
+            start_game()
+        elif pygame.Rect(704, 300, 170, 44).collidepoint(position):
+            name_done = False
+            difficulty.clear()
+        return
+
+    if game_over:
+        if pygame.Rect(704, 250, 170, 52).collidepoint(position):
+            new_game()
+            game_over = False
+        elif pygame.Rect(704, 315, 170, 52).collidepoint(position):
+            game_over = False
+            main = True
+            difficulty.clear()
+        return
+
+    keys = ("1", "2", "3", "4", "5", "6",
+            "7", "8", "9", "-", "0", "DEL")
+    for index, key in enumerate(keys):
+        rect = pygame.Rect(706 + (index % 3) * 60,
+                           145 + (index // 3) * 57, 52, 48)
+        if rect.collidepoint(position):
+            if "ENTER" not in answer and not answer_correct:
+                if key.isdigit():
+                    answer.append(int(key))
+                elif key == "-" and not answer:
+                    answer.append("-")
+                elif key == "DEL" and answer:
+                    answer.pop()
+            return
+    if pygame.Rect(706, 385, 172, 50).collidepoint(position):
+        if answer and "ENTER" not in answer and not answer_correct:
+            answer.append("ENTER")
 
 pygame.init()
 screen = pygame.display.set_mode((width, height))
@@ -72,6 +240,7 @@ MAX_NAME_LENGTH = 20
 SCORES_FILE = "data_in_json.txt"     # na počítači
 SCORES_KEY = "math_game_scores"      # v prohlížeči (localStorage)
 IN_BROWSER = sys.platform == "emscripten"
+touch_controls = detect_touch_controls()
 
 
 class _SilentSound:
@@ -145,7 +314,7 @@ def generate_headlines():
     """
     x = (buckets[3].coordx[0] - buckets[1].coordx[0]) / 2 + buckets[1].coordx[0]
     headline1 = Text_to_print(font_example, [x, headline_y], 0, "ANSWER", colors[0])
-    headline2 = Text_to_print(font_example, [width - x, headline_y], 0, "SCORE", colors[0])
+    headline2 = Text_to_print(font_example, [game_area_width() - x, headline_y], 0, "SCORE", colors[0])
     headline3 = Text_to_print(font_example,
                               [width / 2, headline_y - 3 * font_example],
                               0, "M A T H  G A M E", colors[3])
@@ -155,7 +324,8 @@ def generate_headlines():
 def generate_buckets():
     """Generates 5 buckets"""
     x1 = distance_of_buckets
-    x3 = (width - distance_of_buckets) / 5
+    area_width = game_area_width()
+    x3 = (area_width - distance_of_buckets) / 5
     side = x3 - x1
     y1 = (font_example + 2) * 3 + 2 * space_of_lines + 3
     y2 = space_of_lines
@@ -211,7 +381,7 @@ def generate_div_line():
     """Generates dividing line"""
     indentation = 3
     x1 = indentation
-    x3 = width - indentation
+    x3 = game_area_width() - indentation
     y2 = rectangles[0].coordy[0] - font_example
     y1 = y2 - font_example
     div_line1 = Bucket([x1, x1, x3, x3], [y1, y2, y2, y1], colors[1], 1.5)
@@ -224,11 +394,12 @@ def generate_div_line():
 
 def starter_coord():
     """Generates initial coordinates for starter"""
-    distance = (width - distance_of_buckets) / 5 - 2 * distance_of_buckets
+    area_width = game_area_width()
+    distance = (area_width - distance_of_buckets) / 5 - 2 * distance_of_buckets
     starter_position[0] = distance / 2 + 2.5 * distance_of_buckets
     starter_position[1] = buckets[11].coordy[0]
     min_x.append(starter_position[0])
-    max_x.append(width - starter_position[0])
+    max_x.append(area_width - starter_position[0])
 
 
 def update_starter():
@@ -236,7 +407,7 @@ def update_starter():
     Creates objects acoording to current coordinates and adds them to the list
     """
     # buckets 12-15
-    distance = (width - distance_of_buckets) / 5 - 2 * distance_of_buckets
+    distance = (game_area_width() - distance_of_buckets) / 5 - 2 * distance_of_buckets
     x3 = starter_position[0] - distance / 2  # x4
     x1 = x3 - distance_of_buckets  # x2
     y2 = starter_position[1]  # y3
@@ -349,7 +520,7 @@ def update_score():
         color = right_examples[-1].color
     else:
         color = colors[0]
-    points = Text_to_print(font_example, [width - x, y], 0, str(score[0]), color)
+    points = Text_to_print(font_example, [game_area_width() - x, y], 0, str(score[0]), color)
     points.draw_text("center")
 
 
@@ -620,6 +791,12 @@ def on_draw():
         if results:
             update_answer()
 
+    if touch_controls:
+        draw_touch_controls()
+    elif main:
+        toggle = pygame.Rect(704, 18, 180, 42)
+        draw_touch_button(toggle, "TOUCH CONTROLS", 19)
+
 
 # --- klávesnice --------------------------------------------------------------
 
@@ -822,6 +999,12 @@ async def main_loop():
                 running = False
             elif event.type == pygame.KEYDOWN:
                 on_key_press(event)
+            elif event.type == pygame.FINGERDOWN:
+                handle_pointer_down(
+                    (int(event.x * width), int(event.y * height)), is_touch=True)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 \
+                    and not getattr(event, "touch", False):
+                handle_pointer_down(event.pos)
         tick(dt)
         on_draw()
         pygame.display.flip()

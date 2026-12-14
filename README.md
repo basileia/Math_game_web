@@ -12,6 +12,10 @@ Hra je napsaná v [pygame](https://pyga.me/) a díky [pygbag](https://pypi.org/p
    z horní řady i z numerické klávesnice, Backspace maže.
 4. Když jsou v jednom kbelíku 3 příklady a spadne do něj další, hra končí.
 
+Na mobilu a tabletu se dotykové ovládání zapne automaticky. Na počítači ho lze
+zapnout tlačítkem **TOUCH CONTROLS** na úvodní obrazovce; v dotykovém režimu lze
+jméno, obtížnost i odpovědi zadávat tlačítky na obrazovce.
+
 Nejlepší skóre se ukládá v prohlížeči (na počítači do souboru `data_in_json.txt`).
 
 ## Spuštění na počítači
@@ -24,7 +28,7 @@ python main.py
 ## Spuštění v prohlížeči na počítači
 
 ```
-pip install pygbag
+pip install -r requirements-build.txt
 python -m pygbag .
 ```
 
