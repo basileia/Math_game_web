@@ -17,9 +17,13 @@ from game_objects import Text_to_print, Bucket, Rectangle
 
 width = 900
 height = 650
-TOUCH_GAME_WIDTH = 670
-TOUCH_PANEL_LEFT = 690
 TOUCH_BREAKPOINT = 760
+TOUCH_LANDSCAPE_PANEL_RATIO = 0.23
+TOUCH_LANDSCAPE_PANEL_MIN = 210
+TOUCH_LANDSCAPE_PANEL_MAX = 360
+TOUCH_PORTRAIT_PANEL_RATIO = 0.42
+TOUCH_PORTRAIT_PANEL_MIN = 280
+TOUCH_PORTRAIT_PANEL_MAX = 460
 
 
 def detect_touch_controls():
@@ -33,29 +37,97 @@ def detect_touch_controls():
     return touch_points > 0 or viewport_width < TOUCH_BREAKPOINT
 
 
+def is_portrait_layout():
+    return height > width
+
+
+def touch_panel_rect():
+    if is_portrait_layout():
+        panel_height = min(
+            height,
+            max(TOUCH_PORTRAIT_PANEL_MIN,
+                min(TOUCH_PORTRAIT_PANEL_MAX,
+                    round(height * TOUCH_PORTRAIT_PANEL_RATIO))))
+        return pygame.Rect(
+            0, height - panel_height, width, panel_height)
+    panel_width = min(
+        width,
+        max(TOUCH_LANDSCAPE_PANEL_MIN,
+            min(TOUCH_LANDSCAPE_PANEL_MAX,
+                round(width * TOUCH_LANDSCAPE_PANEL_RATIO))))
+    return pygame.Rect(
+        width - panel_width, 0, panel_width, height)
+
+
+def touch_font_size(size):
+    scale = max(1.15, min(1.5, min(width / 900, height / 650)))
+    return max(1, round(size * scale))
+
+
+def touch_mode_rect():
+    panel = touch_panel_rect()
+    top = panel.bottom - (48 if is_portrait_layout() else 60)
+    return pygame.Rect(panel.left + 14, top, panel.width - 28, 40)
+
+
+def touch_controls_toggle_rect():
+    button_width = min(280, max(200, round(width * 0.16)))
+    button_width = min(button_width, width - 16)
+    return pygame.Rect(width - button_width - 8, 18, button_width, 44)
+
+
+def touch_panel_center_x():
+    panel = touch_panel_rect()
+    return panel.centerx
+
+
+def touch_panel_top():
+    panel = touch_panel_rect()
+    return panel.top
+
+
 def game_area_width():
-    return TOUCH_GAME_WIDTH if touch_controls else width
+    if touch_controls and not is_portrait_layout():
+        return max(200, touch_panel_rect().left)
+    return width
+
+
+def game_area_height():
+    if touch_controls and is_portrait_layout():
+        return max(200, touch_panel_rect().top)
+    return height
 
 
 def draw_touch_button(rect, label, font_size=22):
-    pygame.draw.rect(screen, (55, 55, 65), rect, border_radius=6)
-    pygame.draw.rect(screen, (190, 190, 200), rect, 2, border_radius=6)
-    font = pygame.font.Font(None, font_size)
+    radius = max(6, round(6 * touch_font_size(1)))
+    pygame.draw.rect(screen, (55, 55, 65), rect, border_radius=radius)
+    pygame.draw.rect(screen, (190, 190, 200), rect, max(2, round(2 * touch_font_size(1))),
+                     border_radius=radius)
+    font = pygame.font.Font(None, touch_font_size(font_size))
     text = font.render(label, True, colors[0][:3])
     screen.blit(text, text.get_rect(center=rect.center))
 
 
 def touch_letter_rects():
     letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    button_width = 43
-    button_height = 38
-    gap = 5
-    start_x = TOUCH_PANEL_LEFT + 7
-    start_y = 150
+    panel = touch_panel_rect()
+    if is_portrait_layout():
+        button_width = min(36, max(24, (panel.width - 50) // 7))
+        button_height = 32
+        gap = 4
+        start_x = panel.left + (panel.width - 7 * (button_width + gap) + gap) // 2
+        start_y = panel.top + 42
+    else:
+        button_width = 43
+        button_height = 38
+        gap = 5
+        start_x = panel.left + 7
+        start_y = panel.top + 150
     rects = []
     for index, letter in enumerate(letters):
-        column = index % 4
-        row = index // 4
+        columns = 7 if is_portrait_layout() else 4
+        column = index % columns
+        row = index // columns
         rect = pygame.Rect(
             start_x + column * (button_width + gap),
             start_y + row * (button_height + gap),
@@ -65,55 +137,105 @@ def touch_letter_rects():
 
 
 def draw_touch_controls():
-    panel = pygame.Rect(TOUCH_PANEL_LEFT, 0, width - TOUCH_PANEL_LEFT, height)
+    panel = touch_panel_rect()
     pygame.draw.rect(screen, (24, 24, 32), panel)
-    pygame.draw.line(screen, (100, 100, 115),
-                     (TOUCH_PANEL_LEFT, 0), (TOUCH_PANEL_LEFT, height), 2)
+    if is_portrait_layout():
+        pygame.draw.line(screen, (100, 100, 115),
+                         (panel.left, panel.top), (panel.right, panel.top), 2)
+    else:
+        pygame.draw.line(screen, (100, 100, 115),
+                         (panel.left, panel.top), (panel.left, panel.bottom), 2)
 
     if main:
-        title = pygame.font.Font(None, 26).render(
+        title = pygame.font.Font(None, touch_font_size(26)).render(
             "PLAYER", True, colors[0][:3])
-        screen.blit(title, title.get_rect(center=(795, 35)))
-        player_text = pygame.font.Font(None, 24).render(
+        title_y = panel.top + 20 if is_portrait_layout() else panel.top + 35
+        screen.blit(title, title.get_rect(center=(panel.centerx, title_y)))
+        player_text = pygame.font.Font(None, touch_font_size(24)).render(
             player_name() + ("_" if not name_done else ""),
             True, colors[0][:3])
-        screen.blit(player_text, player_text.get_rect(center=(795, 90)))
+        name_y = panel.top + 62 if is_portrait_layout() else panel.top + 90
+        screen.blit(player_text, player_text.get_rect(center=(panel.centerx, name_y)))
         if not name_done:
             for rect, letter in touch_letter_rects():
                 draw_touch_button(rect, letter, 21)
-            draw_touch_button(pygame.Rect(697, 457, 92, 40), "SPACE", 19)
-            draw_touch_button(pygame.Rect(794, 457, 92, 40), "DELETE", 17)
-            draw_touch_button(pygame.Rect(697, 507, 189, 48), "OK", 22)
+            if is_portrait_layout():
+                row_y = panel.bottom - 96
+                small = max(62, (panel.width - 24) // 4)
+                draw_touch_button(pygame.Rect(panel.left + 8, row_y, small, 40), "SPACE", 17)
+                draw_touch_button(pygame.Rect(panel.left + 12 + small, row_y, small, 40), "DELETE", 15)
+                draw_touch_button(pygame.Rect(panel.right - 8 - 2 * small, row_y, 2 * small - 4, 40), "OK", 19)
+            else:
+                draw_touch_button(pygame.Rect(panel.left + 7, 457, 92, 40), "SPACE", 19)
+                draw_touch_button(pygame.Rect(panel.left + 104, 457, 92, 40), "DELETE", 17)
+                draw_touch_button(pygame.Rect(panel.left + 7, 507, 189, 48), "OK", 22)
         else:
+            base_y = panel.top + 95 if is_portrait_layout() else 160
             for index, level in enumerate((1, 2, 3)):
                 draw_touch_button(
-                    pygame.Rect(704 + index * 59, 160, 52, 52), str(level))
-            draw_touch_button(pygame.Rect(704, 235, 170, 52), "START", 24)
-            draw_touch_button(pygame.Rect(704, 300, 170, 44), "EDIT NAME", 19)
-        draw_touch_button(
-            pygame.Rect(704, 590, 180, 40), "KEYBOARD MODE", 18)
+                    pygame.Rect(panel.left + 14 + index * 59, base_y, 52, 52), str(level))
+            start_y = panel.bottom - 72 if is_portrait_layout() else 235
+            start_w = panel.width - 28
+            draw_touch_button(pygame.Rect(panel.left + 14, start_y, start_w, 52), "START", 24)
+            edit_y = panel.bottom - 132 if is_portrait_layout() else 300
+            draw_touch_button(pygame.Rect(panel.left + 14, edit_y, start_w, 44), "EDIT NAME", 19)
+        draw_touch_button(touch_mode_rect(), "KEYBOARD MODE", 18)
         return
 
     if game_over:
-        draw_touch_button(pygame.Rect(704, 250, 170, 52), "PLAY AGAIN", 20)
-        draw_touch_button(pygame.Rect(704, 315, 170, 52), "MENU", 22)
+        draw_touch_button(pygame.Rect(panel.left + 14, panel.top + 250 if not is_portrait_layout() else panel.top + 55,
+                                      panel.width - 28, 52), "PLAY AGAIN", 20)
+        draw_touch_button(pygame.Rect(panel.left + 14, panel.top + 315 if not is_portrait_layout() else panel.top + 120,
+                                      panel.width - 28, 52), "MENU", 22)
         return
 
-    title = pygame.font.Font(None, 26).render(
+    title = pygame.font.Font(None, touch_font_size(26)).render(
         "ANSWER", True, colors[0][:3])
-    screen.blit(title, title.get_rect(center=(795, 48)))
-    answer_text = pygame.font.Font(None, 34).render(
+    screen.blit(title, title.get_rect(center=(panel.centerx,
+                                               panel.top + round(panel.height * 0.08))))
+    answer_text = pygame.font.Font(None, touch_font_size(34)).render(
         typed_answer() or " ", True, colors[0][:3])
-    screen.blit(answer_text, answer_text.get_rect(center=(795, 100)))
+    screen.blit(answer_text, answer_text.get_rect(center=(panel.centerx,
+                                                           panel.top + round(panel.height * 0.19))))
 
+    for rect, key in answer_key_rects():
+        draw_touch_button(rect, key, max(22, round(rect.height * 0.48))
+                          if key != "DEL" else max(17, round(rect.height * 0.36)))
+    draw_touch_button(answer_enter_rect(), "ENTER", 22)
+
+
+def answer_key_rects():
     keys = ("1", "2", "3", "4", "5", "6",
             "7", "8", "9", "-", "0", "DEL")
+    panel = touch_panel_rect()
+    columns = 4 if is_portrait_layout() else 3
+    rows = (len(keys) + columns - 1) // columns
+    margin = max(12, round(panel.width * 0.045))
+    gap = max(6, round(panel.width * 0.02))
+    key_top = panel.top + round(panel.height * (0.22 if is_portrait_layout() else 0.26))
+    enter_height = max(44, round(panel.height * 0.13))
+    enter_top = panel.bottom - margin - enter_height
+    key_height = min(
+        76,
+        max(44, (enter_top - key_top - gap * (rows - 1) - gap) // rows))
+    key_width = (panel.width - 2 * margin - gap * (columns - 1)) // columns
+    rects = []
     for index, key in enumerate(keys):
-        column = index % 3
-        row = index // 3
-        rect = pygame.Rect(706 + column * 60, 145 + row * 57, 52, 48)
-        draw_touch_button(rect, key, 22 if key != "DEL" else 17)
-    draw_touch_button(pygame.Rect(706, 385, 172, 50), "ENTER", 22)
+        column = index % columns
+        row = index // columns
+        rect = pygame.Rect(panel.left + margin + column * (key_width + gap),
+                           key_top + row * (key_height + gap),
+                           key_width, key_height)
+        rects.append((rect, key))
+    return rects
+
+
+def answer_enter_rect():
+    panel = touch_panel_rect()
+    margin = max(12, round(panel.width * 0.045))
+    enter_height = max(44, round(panel.height * 0.13))
+    return pygame.Rect(panel.left + margin, panel.bottom - margin - enter_height,
+                       panel.width - 2 * margin, enter_height)
 
 
 def handle_pointer_down(position, is_touch=False):
@@ -123,12 +245,12 @@ def handle_pointer_down(position, is_touch=False):
         touch_controls = True
 
     if main:
-        if touch_controls and pygame.Rect(704, 590, 180, 40).collidepoint(position):
+        panel = touch_panel_rect()
+        if touch_controls and touch_mode_rect().collidepoint(position):
             touch_controls = False
             return
         if not touch_controls:
-            toggle = pygame.Rect(704, 18, 180, 42)
-            if toggle.collidepoint(position):
+            if touch_controls_toggle_rect().collidepoint(position):
                 touch_controls = True
             return
         if not name_done:
@@ -136,43 +258,58 @@ def handle_pointer_down(position, is_touch=False):
                 if rect.collidepoint(position) and len(name) < MAX_NAME_LENGTH:
                     name.append(letter)
                     return
-            if pygame.Rect(697, 457, 92, 40).collidepoint(position):
+            if is_portrait_layout():
+                row_y = panel.bottom - 96
+                small = max(62, (panel.width - 24) // 4)
+                space_rect = pygame.Rect(panel.left + 8, row_y, small, 40)
+                delete_rect = pygame.Rect(panel.left + 12 + small, row_y, small, 40)
+                ok_rect = pygame.Rect(panel.right - 8 - 2 * small, row_y, 2 * small - 4, 40)
+            else:
+                space_rect = pygame.Rect(panel.left + 7, 457, 92, 40)
+                delete_rect = pygame.Rect(panel.left + 104, 457, 92, 40)
+                ok_rect = pygame.Rect(panel.left + 7, 507, 189, 48)
+            if space_rect.collidepoint(position):
                 if name and len(name) < MAX_NAME_LENGTH:
                     name.append(" ")
-            elif pygame.Rect(794, 457, 92, 40).collidepoint(position):
+            elif delete_rect.collidepoint(position):
                 if name:
                     name.pop()
-            elif pygame.Rect(697, 507, 189, 48).collidepoint(position) and name:
+            elif ok_rect.collidepoint(position) and name:
                 name_done = True
             return
 
+        base_y = panel.top + 95 if is_portrait_layout() else 160
         for index, level in enumerate((1, 2, 3)):
-            if pygame.Rect(704 + index * 59, 160, 52, 52).collidepoint(position):
+            if pygame.Rect(panel.left + 14 + index * 59, base_y, 52, 52).collidepoint(position):
                 difficulty[:] = [level]
                 return
-        if pygame.Rect(704, 235, 170, 52).collidepoint(position) and difficulty:
+        start_y = panel.bottom - 72 if is_portrait_layout() else 235
+        start_w = panel.width - 28
+        if pygame.Rect(panel.left + 14, start_y, start_w, 52).collidepoint(position) and difficulty:
             main = False
             start_game()
-        elif pygame.Rect(704, 300, 170, 44).collidepoint(position):
+            return
+        edit_y = panel.bottom - 132 if is_portrait_layout() else 300
+        if pygame.Rect(panel.left + 14, edit_y, start_w, 44).collidepoint(position):
             name_done = False
             difficulty.clear()
         return
 
     if game_over:
-        if pygame.Rect(704, 250, 170, 52).collidepoint(position):
+        panel = touch_panel_rect()
+        play_y = panel.top + 55 if is_portrait_layout() else panel.top + 250
+        menu_y = panel.top + 120 if is_portrait_layout() else panel.top + 315
+        if pygame.Rect(panel.left + 14, play_y, panel.width - 28, 52).collidepoint(position):
             new_game()
             game_over = False
-        elif pygame.Rect(704, 315, 170, 52).collidepoint(position):
+        elif pygame.Rect(panel.left + 14, menu_y, panel.width - 28, 52).collidepoint(position):
             game_over = False
             main = True
             difficulty.clear()
         return
 
-    keys = ("1", "2", "3", "4", "5", "6",
-            "7", "8", "9", "-", "0", "DEL")
-    for index, key in enumerate(keys):
-        rect = pygame.Rect(706 + (index % 3) * 60,
-                           145 + (index // 3) * 57, 52, 48)
+    panel = touch_panel_rect()
+    for rect, key in answer_key_rects():
         if rect.collidepoint(position):
             if "ENTER" not in answer and not answer_correct:
                 if key.isdigit():
@@ -182,12 +319,62 @@ def handle_pointer_down(position, is_touch=False):
                 elif key == "DEL" and answer:
                     answer.pop()
             return
-    if pygame.Rect(706, 385, 172, 50).collidepoint(position):
+    if answer_enter_rect().collidepoint(position):
         if answer and "ENTER" not in answer and not answer_correct:
             answer.append("ENTER")
 
+
+def browser_viewport_size():
+    if sys.platform != "emscripten":
+        return None
+    try:
+        import platform
+        window = platform.window
+        viewport_width = int(getattr(window, "innerWidth", width) or width)
+        viewport_height = int(getattr(window, "innerHeight", height) or height)
+        if viewport_width > 0 and viewport_height > 0:
+            return viewport_width, viewport_height
+    except Exception:
+        pass
+    return None
+
+
+def resize_surface(new_width, new_height):
+    global width, height, touch_controls, headline_y
+    new_width = max(320, int(new_width))
+    new_height = max(480, int(new_height))
+    if new_width == width and new_height == height:
+        return
+    old_width, old_height = width, height
+    width, height = new_width, new_height
+    headline_y = game_area_height() - 2 * font_example
+    pygame.display.set_mode((width, height), pygame.RESIZABLE)
+    touch_controls = detect_touch_controls()
+    rebuild_for_orientation(old_width, old_height)
+
+
+def update_viewport_size():
+    global width, height, touch_controls, headline_y
+    new_size = browser_viewport_size()
+    if new_size is None:
+        return False
+    new_width, new_height = new_size
+    if new_width == width and new_height == height:
+        return False
+    old_width, old_height = width, height
+    width, height = new_width, new_height
+    headline_y = game_area_height() - 2 * font_example
+    pygame.display.set_mode((width, height), pygame.RESIZABLE)
+    touch_controls = detect_touch_controls()
+    rebuild_for_orientation(old_width, old_height)
+    return True
+
+
 pygame.init()
-screen = pygame.display.set_mode((width, height))
+initial_viewport = browser_viewport_size()
+if initial_viewport is not None:
+    width, height = initial_viewport
+screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
 pygame.display.set_caption("Math Game")
 
 font_example = 17
@@ -279,14 +466,15 @@ def generate_questions():
     """
     Generates questions for the main screen and adds them to the list
     """
+    questions_x = min(300, width * 0.42)
     instruction1 = Text_to_print(font_example,
-                                 [300, 2 * height / 3],
+                                 [questions_x, 2 * height / 3],
                                  0, "Your name:", colors[0])
     instruction2 = Text_to_print(font_example,
-                                 [300, 2 * height / 3 - 2 * font_example],
+                                 [questions_x, 2 * height / 3 - 2 * font_example],
                                  0, "Choose difficulty:", colors[0])
     choice_text = Text_to_print(font_example,
-                                [300, 2 * height / 3 - 8 * font_example],
+                                [questions_x, 2 * height / 3 - 8 * font_example],
                                 0, "Your choice:", colors[0])
     main_questions.extend([instruction1, instruction2, choice_text])
 
@@ -296,10 +484,12 @@ def generate_possibilities():
     Generates possibilities for main screen and adds them to the list
     """
     texts = ["addition, substraction", "multiply, division", "mix"]
+    description_x = min(350, width * 0.44)
+    number_x = min(620, width * 0.78)
     for i, text in enumerate(texts):
         y = 2 * height / 3 - 2 * (i + 1) * font_example
-        description = Text_to_print(font_example, [350, y], 0, text, colors[0])
-        number = Text_to_print(font_example, [620, y], 0, str(i + 1), colors[0])
+        description = Text_to_print(font_example, [description_x, y], 0, text, colors[0])
+        number = Text_to_print(font_example, [number_x, y], 0, str(i + 1), colors[0])
         possibilities.extend([description, number])
 
 
@@ -749,17 +939,18 @@ def on_draw():
             possibility.draw_text("left")
         # blikající kurzor, dokud uživatel píše jméno
         cursor = "_" if not name_done and pygame.time.get_ticks() % 1000 < 500 else ""
-        name_text = Text_to_print(font_example, [350, 2 * height / 3], 0,
+        name_x = min(350, width * 0.44)
+        name_text = Text_to_print(font_example, [name_x, 2 * height / 3], 0,
                                   player_name() + cursor, colors[0])
         name_text.draw_text("left")
         if name_done and not difficulty:
             hint = Text_to_print(font_example,
-                                 [350, 2 * height / 3 - 8 * font_example],
+                                 [name_x, 2 * height / 3 - 8 * font_example],
                                  0, "press 1, 2 or 3", colors[2])
             hint.draw_text("left")
         if difficulty:
             chosen = Text_to_print(font_example,
-                                   [350, 2 * height / 3 - 8 * font_example],
+                                   [name_x, 2 * height / 3 - 8 * font_example],
                                    0, str(difficulty[-1]), colors[0])
             chosen.draw_text("left")
 
@@ -794,8 +985,7 @@ def on_draw():
     if touch_controls:
         draw_touch_controls()
     elif main:
-        toggle = pygame.Rect(704, 18, 180, 42)
-        draw_touch_button(toggle, "TOUCH CONTROLS", 19)
+        draw_touch_button(touch_controls_toggle_rect(), "TOUCH CONTROLS", 19)
 
 
 # --- klávesnice --------------------------------------------------------------
@@ -982,6 +1172,35 @@ def tick(dt):
         update(dt)
 
 
+def rebuild_for_orientation(old_width, old_height):
+    """Rebuild fixed-position UI and game geometry after rotation or resize."""
+    for text in (main_texts, main_questions, possibilities, end_texts,
+                 buckets, rectangles, headlines, possible_x_objects,
+                 possible_y_objects, min_x, max_x):
+        text.clear()
+
+    if main:
+        main_screen()
+        return
+
+    if not game_over:
+        generate_buckets()
+        generate_rectangle_answer()
+        generate_rectangle_score()
+        generate_headlines()
+        generate_div_line()
+        starter_coord()
+        update_starter()
+
+        if old_width > 0 and old_height > 0:
+            scale_x = game_area_width() / max(1, old_width)
+            scale_y = game_area_height() / max(1, old_height)
+            for text_object in objects:
+                text_object.coord[0] *= scale_x
+                text_object.coord[1] *= scale_y
+            starter_position[0] *= scale_x
+
+
 async def main_loop():
     """
     Hlavní smyčka hry. Musí být async a v každém kroku zavolat
@@ -994,14 +1213,18 @@ async def main_loop():
     while running:
         # max 0.1 s, aby příklad "neproskočil" kbelíkem, když se přepne záložka
         dt = min(clock.tick(60) / 1000, 0.1)
+        update_viewport_size()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.VIDEORESIZE:
+                resize_surface(event.w, event.h)
             elif event.type == pygame.KEYDOWN:
                 on_key_press(event)
             elif event.type == pygame.FINGERDOWN:
                 handle_pointer_down(
-                    (int(event.x * width), int(event.y * height)), is_touch=True)
+                    (int(event.x * screen.get_width()),
+                     int(event.y * screen.get_height())), is_touch=True)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 \
                     and not getattr(event, "touch", False):
                 handle_pointer_down(event.pos)

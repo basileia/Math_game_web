@@ -16,6 +16,9 @@ Na mobilu a tabletu se dotykové ovládání zapne automaticky. Na počítači h
 zapnout tlačítkem **TOUCH CONTROLS** na úvodní obrazovce; v dotykovém režimu lze
 jméno, obtížnost i odpovědi zadávat tlačítky na obrazovce.
 
+Rozložení se automaticky přizpůsobí orientaci zařízení: na mobilu a tabletu na výšku
+je ovládací panel pod herní plochou, při otočení na šířku se přesune doprava.
+
 Nejlepší skóre se ukládá v prohlížeči (na počítači do souboru `data_in_json.txt`).
 
 ## Spuštění na počítači
