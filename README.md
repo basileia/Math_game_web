@@ -37,3 +37,5 @@ python -m pygbag .
 
 Pak otevři http://localhost:8000.
 
+V prohlížečí: https://basileia.github.io/Math_game_web/
+
