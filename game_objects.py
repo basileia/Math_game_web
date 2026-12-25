@@ -11,26 +11,24 @@ import pygame
 # písmo je menší, proto velikost násobíme
 FONT_SCALE = 1.7
 _fonts = {}
+_y_offset = 0
 
 
 def get_font(size):
     """Vrátí písmo dané velikosti (načte ho jen jednou)"""
-    surface = pygame.display.get_surface()
-    scale = 1.0
-    if surface:
-        scale = max(
-            1.0,
-            min(1.5, max(surface.get_width() / 900,
-                         surface.get_height() / 650)))
-    pixel_size = max(1, round(size * FONT_SCALE * scale))
-    if pixel_size not in _fonts:
-        _fonts[pixel_size] = pygame.font.Font(None, pixel_size)
-    return _fonts[pixel_size]
+    if size not in _fonts:
+        _fonts[size] = pygame.font.Font(None, int(size * FONT_SCALE))
+    return _fonts[size]
+
+
+def set_y_offset(offset):
+    global _y_offset
+    _y_offset = max(0, int(offset))
 
 
 def flip_y(y):
     """Převede y ze souřadnic pygletu (odspodu) na souřadnice pygame (odshora)"""
-    return pygame.display.get_surface().get_height() - y
+    return pygame.display.get_surface().get_height() - _y_offset - y
 
 
 class Text_to_print:
