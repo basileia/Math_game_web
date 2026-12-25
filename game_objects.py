@@ -15,9 +15,17 @@ _fonts = {}
 
 def get_font(size):
     """Vrátí písmo dané velikosti (načte ho jen jednou)"""
-    if size not in _fonts:
-        _fonts[size] = pygame.font.Font(None, int(size * FONT_SCALE))
-    return _fonts[size]
+    surface = pygame.display.get_surface()
+    scale = 1.0
+    if surface:
+        scale = max(
+            1.0,
+            min(1.5, max(surface.get_width() / 900,
+                         surface.get_height() / 650)))
+    pixel_size = max(1, round(size * FONT_SCALE * scale))
+    if pixel_size not in _fonts:
+        _fonts[pixel_size] = pygame.font.Font(None, pixel_size)
+    return _fonts[pixel_size]
 
 
 def flip_y(y):
