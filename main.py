@@ -103,6 +103,7 @@ def refresh_game_metrics():
     set_y_offset(y_offset)
     for text_object in objects:
         text_object.font_size = font_example
+        text_object.max_width = bucket_text_max_width()
 
 
 def starting_speed():
@@ -129,6 +130,16 @@ def game_area_height():
     if touch_controls and is_portrait_layout():
         return max(200, touch_panel_rect().top)
     return height
+
+
+def bucket_text_max_width():
+    bucket_width = (game_area_width() - distance_of_buckets) / 5
+    return max(1, round(bucket_width - distance_of_buckets -
+                        2 * space_of_lines - 8))
+
+
+def rectangle_text_max_width(rectangle):
+    return max(1, round(rectangle.coordx[2] - rectangle.coordx[0] - 8))
 
 
 def draw_touch_button(rect, label, font_size=22):
@@ -413,6 +424,33 @@ def browser_viewport_size():
     return None
 
 
+def configure_browser_canvas():
+    import platform
+
+    window = platform.window
+    config = getattr(window, "config", None)
+    if config is not None:
+        # Let the viewport-aware display size replace pygbag's fixed-aspect sizing.
+        config.user_canvas_managed = 1
+
+    canvas = window.canvas
+    canvas.style.position = "fixed"
+    canvas.style.left = "0"
+    canvas.style.top = "0"
+    canvas.style.width = "100vw"
+    canvas.style.height = "100vh"
+    canvas.style.margin = "0"
+
+    document = platform.document
+    document.documentElement.style.width = "100%"
+    document.documentElement.style.height = "100%"
+    document.body.style.width = "100%"
+    document.body.style.height = "100%"
+    document.body.style.margin = "0"
+    document.body.style.padding = "0"
+    document.body.style.overflow = "hidden"
+
+
 def resize_surface(new_width, new_height):
     global width, height, touch_controls, screen
     new_width = max(320, int(new_width))
@@ -450,6 +488,7 @@ pygame.init()
 initial_viewport = browser_viewport_size()
 if initial_viewport is not None:
     width, height = initial_viewport
+    configure_browser_canvas()
 screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
 pygame.display.set_caption("Math Game")
 
@@ -582,8 +621,12 @@ def generate_headlines():
     Generates headlines for game and adds them to the list
     """
     x = (buckets[3].coordx[0] - buckets[1].coordx[0]) / 2 + buckets[1].coordx[0]
-    headline1 = Text_to_print(font_example, [x, headline_y], 0, "ANSWER", colors[0])
-    headline2 = Text_to_print(font_example, [game_area_width() - x, headline_y], 0, "SCORE", colors[0])
+    headline1 = Text_to_print(
+        font_example, [x, headline_y], 0, "ANSWER", colors[0],
+        max_width=rectangle_text_max_width(rectangles[0]))
+    headline2 = Text_to_print(
+        font_example, [game_area_width() - x, headline_y], 0, "SCORE", colors[0],
+        max_width=rectangle_text_max_width(rectangles[1]))
     headline3 = Text_to_print(font_example,
                               [width / 2, headline_y - 3 * font_example],
                               0, "M A T H  G A M E", colors[3])
@@ -605,7 +648,7 @@ def generate_buckets():
 
     bucket1 = Bucket([x1, x1, x3, x3], [y1, y2, y2, y1], colors[0], 1.5)
     buckets.append(bucket1)
-    possible_x_objects.append(k1 + 1.6 * distance_of_buckets)
+    possible_x_objects.append((k1 + k3) / 2)
 
     bucket1_1 = Bucket([k1, k1, k3, k3], [y1, l2, l2, y1], colors[0], 1.5)
     buckets.append(bucket1_1)
@@ -619,7 +662,7 @@ def generate_buckets():
         buckets.append(bucket)
         bucket0_1 = Bucket([k1, k1, k3, k3], [y1, l2, l2, y1], colors[0], 1.5)
         buckets.append(bucket0_1)
-        possible_x_objects.append(k1 + 1.6 * distance_of_buckets)
+        possible_x_objects.append((k1 + k3) / 2)
 
     for j in range(3):
         possible_y_objects.append(l2 + space_of_lines)
@@ -777,7 +820,8 @@ def generate_object():
         example = str(result) + operation[-1] + str(numbers[0]) + " = "
     else:
         example = str(numbers[0]) + operation[-1] + str(numbers[1]) + " = "
-    text = Text_to_print(font_example, [x, y], speed, example, color)
+    text = Text_to_print(font_example, [x, y], speed, example, color,
+                         max_width=bucket_text_max_width())
     objects.append(text)
 
 
@@ -789,7 +833,9 @@ def update_score():
         color = right_examples[-1].color
     else:
         color = colors[0]
-    points = Text_to_print(font_example, [game_area_width() - x, y], 0, str(score[0]), color)
+    points = Text_to_print(
+        font_example, [game_area_width() - x, y], 0, str(score[0]), color,
+        max_width=rectangle_text_max_width(rectangles[1]))
     points.draw_text("center")
 
 
@@ -801,7 +847,9 @@ def update_answer():
         color = right_examples[-1].color
     else:
         color = colors[0]
-    answer_text = Text_to_print(font_example, [x, y], 0, str(results[-1]), color)
+    answer_text = Text_to_print(
+        font_example, [x, y], 0, str(results[-1]), color,
+        max_width=rectangle_text_max_width(rectangles[0]))
     answer_text.draw_text("center")
 
 

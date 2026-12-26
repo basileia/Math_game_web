@@ -21,6 +21,16 @@ def get_font(size):
     return _fonts[size]
 
 
+def get_fitting_font(size, text, max_width):
+    size = max(1, int(size))
+    while size > 1:
+        font = get_font(size)
+        if font.size(text)[0] <= max_width:
+            return font
+        size -= 1
+    return get_font(size)
+
+
 def set_y_offset(offset):
     global _y_offset
     _y_offset = max(0, int(offset))
@@ -32,18 +42,30 @@ def flip_y(y):
 
 
 class Text_to_print:
-    def __init__(self, font_size, coord, speed, text, color):
+    def __init__(self, font_size, coord, speed, text, color, max_width=None):
         self.font_size = font_size
         self.coord = coord
         self.speed = speed
         self.text = text
         self.color = color
+        self.max_width = max_width
+        self._fit_key = None
+        self._fit_font = None
 
     def draw_text(self, position_x, extra=""):
         """Text rendering function"""
         screen = pygame.display.get_surface()
-        font = get_font(self.font_size)
-        image = font.render(self.text + extra, True, self.color[:3])
+        text = self.text + extra
+        if self.max_width is None:
+            font = get_font(self.font_size)
+        else:
+            fit_key = self.font_size, text, self.max_width
+            if fit_key != self._fit_key:
+                self._fit_font = get_fitting_font(
+                    self.font_size, text, self.max_width)
+                self._fit_key = fit_key
+            font = self._fit_font
+        image = font.render(text, True, self.color[:3])
         rect = image.get_rect()
         # stejně jako v pygletu: y je účaří (baseline) textu
         rect.top = flip_y(self.coord[1]) - font.get_ascent()
